@@ -14,6 +14,8 @@ import { dayOf, dateName, monthDays, monthOf, holiday } from './dates.ts'
 import { latest, planned, type Shift } from './model.ts'
 import { monthlyShifts, rub, shiftPay } from './pay.ts'
 import { Heading, MonthArrows, Receipt, Delete, deleteEntry, type View } from './ui.tsx'
+import { beta } from './edition.ts'
+import { Highlights } from '../beta/Records.tsx'
 
 function ShiftRow({ data, open, shift }: Pick<View, 'data' | 'open'> & { shift: Shift }) {
   return (
@@ -99,6 +101,7 @@ export function Statistics({
           </div>
         ))}
       </div>
+      {beta && <Highlights data={data} today={today} month={month} key={month} />}
       <details class="card shifts">
         <summary class="row">
           Смены за месяц · {shifts.length}

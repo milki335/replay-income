@@ -2,7 +2,11 @@ import { render } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { House, ChartColumn, Settings as Gear } from 'lucide-preact'
 import { localDay, monthOf } from './dates.ts'
-import type { Data } from './model.ts'
+import { without, type Data, type Sale } from './model.ts'
+import { beta } from './edition.ts'
+import { newRecords, type Win } from '../beta/insights.ts'
+import { Celebration } from '../beta/Records.tsx'
+import { commission, rub } from './pay.ts'
 import { load, save, type Snapshot } from './storage.ts'
 import type { Sheet } from './ui.tsx'
 import { Home } from './Home.tsx'
@@ -30,11 +34,16 @@ function App() {
   const [statsMonth, setStatsMonth] = useState('')
   const [stack, setStack] = useState<Sheet[]>([])
   const [toast, notify] = useState('')
+  const [wins, celebrate] = useState<Win[]>([])
+  const [recent, remember] = useState<{ sale: Sale; revision: number }>()
+  const sale = recent?.revision === snapshot?.revision ? recent?.sale : undefined
   const [pending, busy] = useState(false)
   const writing = useRef(false)
   const sheet = stack.at(-1)
   const open = (s: Sheet) => {
     fail('')
+    remember(undefined)
+    notify('')
     setStack([...stack, s])
   }
   function close() {
@@ -42,6 +51,11 @@ function App() {
     fail('')
     setStack(stack.slice(0, -1))
   }
+  useEffect(() => {
+    if (!sale || wins.length) return
+    const timer = setTimeout(() => remember(undefined), 5500)
+    return () => clearTimeout(timer)
+  }, [sale, wins])
   useEffect(() => {
     const refresh = () => {
       clock(new Date())
@@ -53,13 +67,23 @@ function App() {
           .catch((e) => fail(issue(e)))
     }
     refresh()
-    const timer = setInterval(() => clock(new Date()), 15000)
+    let timer: number
+    const tick = () => {
+      const current = new Date()
+      clock(current)
+      const next = new Date(current)
+      next.setHours(current.getHours() + 1, 0, 0, 0)
+      timer = window.setTimeout(tick, Math.max(100, next.getTime() - current.getTime()))
+    }
+    tick()
     window.addEventListener('pageshow', refresh)
     window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
     return () => {
-      clearInterval(timer)
+      clearTimeout(timer)
       window.removeEventListener('focus', refresh)
       window.removeEventListener('pageshow', refresh)
+      document.removeEventListener('visibilitychange', refresh)
     }
   }, [!!sheet])
   useEffect(() => {
@@ -76,7 +100,12 @@ function App() {
       update(saved)
       setStack([])
       fail('')
-      notify(message)
+      const addedSale = beta && sheet?.type === 'sale' && !sheet.sale ? saved.data.sales.at(-1) : undefined
+      if (beta && (addedSale || (sheet?.type === 'shift' && !sheet.shift))) {
+        celebrate(newRecords(snapshot.data, saved.data, today))
+      }
+      remember(addedSale ? { sale: addedSale, revision: saved.revision } : undefined)
+      notify(addedSale ? '' : message)
       if (sheet?.type === 'shift' || sheet?.type === 'sale')
         void navigator.storage?.persist?.().catch(() => false)
     } catch (e) {
@@ -106,7 +135,7 @@ function App() {
     <>
       <main key={tab}>
         {tab === 0 ? (
-          <Home {...view} hour={now.getHours()} />
+          <Home {...view} hour={now.getHours()} recent={sale} />
         ) : tab === 1 ? (
           <Statistics {...view} month={statsMonth || monthOf(today)} set={setStatsMonth} />
         ) : (
@@ -141,7 +170,21 @@ function App() {
           close={close}
         />
       )}
-      {toast && (
+      {beta && wins.length > 0 && <Celebration wins={wins} close={() => celebrate([])} />}
+      {beta && sale && !wins.length && !sheet && (
+        <div class="toast undo" role="status">
+          +{rub(commission(sale.amountCents, sale.items).net)}
+          <button
+            disabled={pending}
+            onClick={() =>
+              commit({ ...view.data, sales: without(view.data.sales, sale.id) }, 'Продажа отменена')
+            }
+          >
+            Отменить
+          </button>
+        </div>
+      )}
+      {toast && !wins.length && (
         <div class="toast" role="status">
           {toast}
         </div>

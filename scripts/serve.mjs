@@ -12,7 +12,7 @@ createServer(async (req, res) => {
   try {
     const path = new URL(req.url, 'http://localhost').pathname
     if (!path.startsWith('/replay-income/')) throw Error()
-    const file = path.slice('/replay-income/'.length) || 'index.html'
+    const file = path.slice('/replay-income/'.length) + (path.endsWith('/') ? 'index.html' : '')
     if (!/^[a-zA-Z0-9./_-]+$/.test(file) || file.includes('..')) throw Error()
     let body = await readFile('docs/' + file)
     if (req.url === '/replay-income/sw.js?upgrade')

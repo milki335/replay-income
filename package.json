@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node scripts/offline.mjs",
+    "build": "tsc --noEmit && vite build && node scripts/offline.mjs && npm run build:beta",
+    "build:beta": "tsc --noEmit && vite build beta --config vite.config.ts --mode beta --outDir ../docs/beta --emptyOutDir && node scripts/offline.mjs beta",
     "preview": "vite preview",
     "test": "node --test tests/*.test.mjs",
     "test:ui": "playwright test"

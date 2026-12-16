@@ -23,6 +23,9 @@ import {
 } from './dates.ts'
 import { earnings, nextPayment, paymentForPeriod, rub, type Mode } from './pay.ts'
 import type { View } from './ui.tsx'
+import type { Sale } from './model.ts'
+import { beta } from './edition.ts'
+import { Today, Bonus, Projection, DailySummary } from '../beta/Today.tsx'
 
 function Waves() {
   return (
@@ -87,7 +90,8 @@ function Silk() {
   )
 }
 
-const modes = { month: 'Месяц', advance: 'Аванс', salary: 'Зарплата' }
+const modes = { today: 'Сегодня', month: 'Месяц', advance: 'Аванс', salary: 'Зарплата' }
+type Tab = keyof typeof modes
 
 function Breakdown({ mode, totals }: { mode: Mode; totals: ReturnType<typeof earnings> }) {
   const hours = { month: totals.hours, advance: totals.firstHours, salary: totals.secondHours }[mode]
@@ -118,114 +122,130 @@ function Breakdown({ mode, totals }: { mode: Mode; totals: ReturnType<typeof ear
   )
 }
 
-export function Home({ data, today, open, hour }: View & { hour: number }) {
-  const [mode, set] = useState<Mode>('month')
+export function Home({ data, today, open, hour, recent }: View & { hour: number; recent?: Sale }) {
+  const [mode, set] = useState<Tab>(beta ? 'today' : 'month')
   const [selected, select] = useState('')
   const payments = (['advance', 'salary'] as const).map((kind) =>
     selected ? paymentForPeriod(kind, selected, today) : nextPayment(kind, today)
   )
   const period =
-    mode === 'month' ? selected || monthOf(today) : payments.find((p) => p.kind === mode)!.period
+    mode === 'today'
+      ? monthOf(today)
+      : mode === 'month'
+        ? selected || monthOf(today)
+        : payments.find((p) => p.kind === mode)!.period
   const totals = earnings(data, period, today)
-  const amount = totals[mode]
+  const amount = totals[mode === 'today' ? 'month' : mode]
   const showDetails = amount.net > 0
   const money = rub(amount.net)
   const label =
     mode === 'advance' ? '1–' + dateName(period + '-' + totals.cutoff, true) : 'за ' + monthName(period)
-  function pick(m: Mode) {
+  function pick(m: Tab) {
+    if (m === 'today') select('')
     set(m)
   }
   return (
     <div class={showDetails ? 'home detailed' : 'home'}>
       <div class="welcome">
         <Silk />
-        <div class="logo">REPLAY</div>
+        <div class="logo">REPLAY{beta && <span class="beta-label">BETA</span>}</div>
         <p>
           {greeting(hour)},<strong>{data.settings.name}</strong>
         </p>
       </div>
       <div class="segment">
-        {(Object.keys(modes) as Mode[]).map((m) => (
-          <button key={m} aria-pressed={mode === m} onClick={() => pick(m)}>
-            {modes[m]}
-          </button>
-        ))}
-      </div>
-      <section class="hero card">
-        <Waves />
-        <div class="row">
-          <div>
-            <h2>
-              {mode === 'month' ? 'Твой доход' : modes[mode]}
-              {showDetails && ' на руки'}
-            </h2>
-            <p>{label}</p>
-          </div>
-          {mode === 'month' && (
-            <div class="step-month">
-              <button
-                disabled={period === '1900-01'}
-                aria-label="Предыдущий месяц"
-                onClick={() => select(moveMonth(period, -1))}
-              >
-                <ChevronLeft size={19} />
-              </button>
-              <button
-                disabled={period >= monthOf(today)}
-                aria-label="Следующий месяц"
-                onClick={() => {
-                  const next = moveMonth(period, 1)
-                  select(next === monthOf(today) ? '' : next)
-                }}
-              >
-                <ChevronRight size={19} />
-              </button>
-            </div>
-          )}
-        </div>
-        <div
-          class="figure"
-          key={mode + period}
-          style={{ fontSize: `min(${Math.min(15, 158 / money.length)}cqi, 62px)` }}
-        >
-          {money}
-        </div>
-        <p>
-          До НДФЛ <span>{rub(amount.gross)}</span>
-        </p>
-        {showDetails && <Breakdown mode={mode} totals={totals} />}
-        {mode === 'salary' && !showDetails && (
-          <small>
-            Часы с {totals.cutoff + 1} по {dayOf(monthEnd(period))} число и доплаты за месяц
-          </small>
-        )}
-      </section>
-      <div class="cards payouts">
-        {payments.map((p) => {
-          const Icon = p.kind === 'advance' ? WalletMinimal : CreditCard
-          const val = rub((p.period === period ? totals : earnings(data, p.period, today))[p.kind].net)
-          return (
-            <button key={p.kind} class="card payout" onClick={() => pick(p.kind)}>
-              <Icon size={23} />
-              <span>{modes[p.kind]}</span>
-              <b style={{ fontSize: `min(${Math.min(16, 163 / val.length)}cqi, 25px)` }}>{val}</b>
-              {p.date ? (
-                <>
-                  <span>{dateName(p.date)}</span>
-                  <small>{p.date < today ? p.date.slice(0, 4) + ' год' : daysLeft(p.days!)}</small>
-                </>
-              ) : (
-                <small>Дата не подтверждена</small>
-              )}
+        {(Object.keys(modes) as Tab[])
+          .filter((m) => beta || m !== 'today')
+          .map((m) => (
+            <button key={m} aria-pressed={mode === m} onClick={() => pick(m)}>
+              {modes[m]}
             </button>
-          )
-        })}
+          ))}
       </div>
-      {payments.some((p) => !p.date) && (
-        <p class="hint">
-          Переносы выплат известны только на {coverage} годы. Суммы рассчитаны по периодам без учёта
-          неизвестных переносов.
-        </p>
+      {mode === 'today' ? (
+        <Today data={data} today={today} hour={hour} recent={recent} />
+      ) : (
+        <>
+          <section class="hero card">
+            <Waves />
+            <div class="row">
+              <div>
+                <h2>
+                  {mode === 'month' ? 'Твой доход' : modes[mode]}
+                  {showDetails && ' на руки'}
+                </h2>
+                <p>{label}</p>
+              </div>
+              {mode === 'month' && (
+                <div class="step-month">
+                  <button
+                    disabled={period === '1900-01'}
+                    aria-label="Предыдущий месяц"
+                    onClick={() => select(moveMonth(period, -1))}
+                  >
+                    <ChevronLeft size={19} />
+                  </button>
+                  <button
+                    disabled={period >= monthOf(today)}
+                    aria-label="Следующий месяц"
+                    onClick={() => {
+                      const next = moveMonth(period, 1)
+                      select(next === monthOf(today) ? '' : next)
+                    }}
+                  >
+                    <ChevronRight size={19} />
+                  </button>
+                </div>
+              )}
+            </div>
+            <div
+              class="figure"
+              key={mode + period}
+              style={{ fontSize: `min(${Math.min(15, 158 / money.length)}cqi, 62px)` }}
+            >
+              {money}
+            </div>
+            <p>
+              До НДФЛ <span>{rub(amount.gross)}</span>
+            </p>
+            {showDetails && <Breakdown mode={mode} totals={totals} />}
+            {mode === 'salary' && !showDetails && (
+              <small>
+                Часы с {totals.cutoff + 1} по {dayOf(monthEnd(period))} число и доплаты за месяц
+              </small>
+            )}
+          </section>
+          {beta && mode === 'month' && period === monthOf(today) && (
+            <Projection data={data} today={today} hour={hour} />
+          )}
+          <div class="cards payouts">
+            {payments.map((p) => {
+              const Icon = p.kind === 'advance' ? WalletMinimal : CreditCard
+              const val = rub((p.period === period ? totals : earnings(data, p.period, today))[p.kind].net)
+              return (
+                <button key={p.kind} class="card payout" onClick={() => pick(p.kind)}>
+                  <Icon size={23} />
+                  <span>{modes[p.kind]}</span>
+                  <b style={{ fontSize: `min(${Math.min(16, 163 / val.length)}cqi, 25px)` }}>{val}</b>
+                  {p.date ? (
+                    <>
+                      <span>{dateName(p.date)}</span>
+                      <small>{p.date < today ? p.date.slice(0, 4) + ' год' : daysLeft(p.days!)}</small>
+                    </>
+                  ) : (
+                    <small>Дата не подтверждена</small>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+          {payments.some((p) => !p.date) && (
+            <p class="hint">
+              Переносы выплат известны только на {coverage} годы. Суммы рассчитаны по периодам без учёта
+              неизвестных переносов.
+            </p>
+          )}
+        </>
       )}
       <div class="actions">
         <button class="primary" onClick={() => open({ type: 'sale' })}>
@@ -237,6 +257,12 @@ export function Home({ data, today, open, hour }: View & { hour: number }) {
           Записать смену
         </button>
       </div>
+      {mode === 'today' && (
+        <>
+          <Bonus info={totals} />
+          <DailySummary data={data} today={today} hour={hour} />
+        </>
+      )}
     </div>
   )
 }

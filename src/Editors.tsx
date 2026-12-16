@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { beta } from './edition.ts'
 import { CalendarDays, Minus, Plus, X, Trash2 } from 'lucide-preact'
 import type { ComponentChildren } from 'preact'
 import {
@@ -108,6 +109,7 @@ function SaleForm({ data, today, sale, open, commit }: Editor & { sale?: Sale })
       <label>
         Сумма чека, ₽
         <input
+          autoFocus={beta}
           inputMode="decimal"
           placeholder="0,00"
           required
@@ -119,7 +121,31 @@ function SaleForm({ data, today, sale, open, commit }: Editor & { sale?: Sale })
       {price && !amountCents && (
         <small role="alert">Введите сумму больше нуля, до двух знаков после запятой.</small>
       )}
-      <Counter name="Количество вещей" value={items} set={setCount} max={999999} />
+      {beta && (
+        <div>
+          <span class="label">Количество вещей</span>
+          <div class="segment quantities">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button
+                type="button"
+                key={n}
+                aria-pressed={n === 5 ? items >= 5 : items === n}
+                onClick={() => setCount(n === 5 ? Math.max(items, 5) : n)}
+              >
+                {n === 5 ? '5+' : n}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {(!beta || items >= 5) && (
+        <Counter
+          name={beta ? 'Точное количество' : 'Количество вещей'}
+          value={items}
+          set={setCount}
+          max={999999}
+        />
+      )}
       <div class="summary row">
         Комиссия {rate(items)}% на руки <b>{rub(commission(amountCents, items).net)}</b>
       </div>
@@ -225,9 +251,10 @@ export function Modal(
 ) {
   const ref = useRef<HTMLDialogElement>(null)
   const { sheet: s, close, error, pending, commit } = props
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current!
     el.showModal()
+    if (beta && s.type === 'sale') el.querySelector<HTMLInputElement>('input[inputmode=decimal]')?.focus()
     document.body.style.overflow = 'hidden'
     return () => {
       el.close()

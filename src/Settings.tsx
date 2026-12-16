@@ -4,6 +4,7 @@ import { backup, restore, empty } from './model.ts'
 import { download } from './storage.ts'
 import { coverage } from './dates.ts'
 import { Heading, type View } from './ui.tsx'
+import { beta } from './edition.ts'
 
 export function Settings({ data, today, open }: View) {
   const file = useRef<HTMLInputElement>(null)
@@ -46,6 +47,12 @@ export function Settings({ data, today, open }: View) {
         Фактические смены и прошлые расчёты сохранятся. Перестроятся только будущие плановые смены.
       </p>
       <h3>Данные</h3>
+      {beta && (
+        <p class="hint">
+          Replay BETA хранит записи отдельно. Чтобы перенести смены и чеки, экспортируйте копию в основном
+          REPLAY и импортируйте её здесь.
+        </p>
+      )}
       <section class="card">
         <button class="setting" onClick={() => download(backup(data), today)}>
           <Download />

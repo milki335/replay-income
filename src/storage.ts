@@ -40,7 +40,7 @@ async function transact(next?: Snapshot) {
             result = { revision, data: validate(current.data) }
             return
           } else {
-            const saved = localStorage.getItem(legacy)
+            const saved = import.meta.env.MODE === 'beta' ? null : localStorage.getItem(legacy)
             result = { revision, data: saved ? restore(saved) : empty() }
             migrated = !!saved
           }
@@ -72,7 +72,7 @@ export function download(content: string, day: string) {
   const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }))
   const a = document.createElement('a')
   a.href = url
-  a.download = 'replay-' + day + '.json'
+  a.download = (import.meta.env.MODE === 'beta' ? 'replay-beta-' : 'replay-') + day + '.json'
   document.body.append(a)
   a.click()
   a.remove()
