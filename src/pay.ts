@@ -60,22 +60,23 @@ export function earnings(data: Data, month: string, today: string) {
     second
   }
 }
-export function nextPayment(kind: Payment, today: string) {
-  const day = kind === 'advance' ? '-28' : '-13'
-  let m = monthOf(today)
-  let nominal = m + day
-  if ((payday(nominal) ?? nominal) < today) {
-    m = moveMonth(m, 1)
-    nominal = m + day
-  }
+export function paymentForPeriod(kind: Payment, period: string, today: string) {
+  const nominal = kind === 'advance' ? period + '-28' : moveMonth(period, 1) + '-13'
   const date = payday(nominal)
   return {
     kind,
     nominal,
     date,
     days: date ? ordinal(date) - ordinal(today) : null,
-    period: kind === 'advance' ? m : moveMonth(m, -1)
+    period
   }
+}
+export function nextPayment(kind: Payment, today: string) {
+  const period = kind === 'advance' ? monthOf(today) : moveMonth(monthOf(today), -1)
+  const payment = paymentForPeriod(kind, period, today)
+  return (payment.date ?? payment.nominal) < today
+    ? paymentForPeriod(kind, moveMonth(period, 1), today)
+    : payment
 }
 export function parsePrice(value: string) {
   const m = /^(\d{1,12})(?:[.,](\d{0,2}))?$/.exec(value.replace(/\s/g, ''))

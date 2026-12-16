@@ -21,7 +21,7 @@ import {
   monthEnd,
   coverage
 } from './dates.ts'
-import { earnings, nextPayment, rub, type Mode } from './pay.ts'
+import { earnings, nextPayment, paymentForPeriod, rub, type Mode } from './pay.ts'
 import type { View } from './ui.tsx'
 
 function Waves() {
@@ -121,7 +121,9 @@ function Breakdown({ mode, totals }: { mode: Mode; totals: ReturnType<typeof ear
 export function Home({ data, today, open, hour }: View & { hour: number }) {
   const [mode, set] = useState<Mode>('month')
   const [selected, select] = useState('')
-  const payments = [nextPayment('advance', today), nextPayment('salary', today)]
+  const payments = (['advance', 'salary'] as const).map((kind) =>
+    selected ? paymentForPeriod(kind, selected, today) : nextPayment(kind, today)
+  )
   const period =
     mode === 'month' ? selected || monthOf(today) : payments.find((p) => p.kind === mode)!.period
   const totals = earnings(data, period, today)
@@ -136,7 +138,6 @@ export function Home({ data, today, open, hour }: View & { hour: number }) {
         : 'за ' + monthName(period)
   function pick(m: Mode) {
     set(m)
-    select('')
   }
   return (
     <div class={showDetails ? 'home detailed' : 'home'}>
@@ -176,7 +177,10 @@ export function Home({ data, today, open, hour }: View & { hour: number }) {
               <button
                 disabled={period >= monthOf(today)}
                 aria-label="Следующий месяц"
-                onClick={() => select(moveMonth(period, 1))}
+                onClick={() => {
+                  const next = moveMonth(period, 1)
+                  select(next === monthOf(today) ? '' : next)
+                }}
               >
                 <ChevronRight size={19} />
               </button>
@@ -210,7 +214,7 @@ export function Home({ data, today, open, hour }: View & { hour: number }) {
               {p.date ? (
                 <>
                   <span>{dateName(p.date)}</span>
-                  <small>{daysLeft(p.days!)}</small>
+                  <small>{p.date < today ? p.date.slice(0, 4) + ' год' : daysLeft(p.days!)}</small>
                 </>
               ) : (
                 <small>Дата не подтверждена</small>
