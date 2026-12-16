@@ -1,0 +1,194 @@
+import { useState } from 'preact/hooks'
+import { Plus, WalletMinimal, CreditCard, ChevronLeft, ChevronRight } from 'lucide-preact'
+import {
+  dateName,
+  daysLeft,
+  greeting,
+  monthOf,
+  monthName,
+  moveMonth,
+  dayOf,
+  monthEnd,
+  coverage
+} from './dates.ts'
+import { earnings, nextPayment, rub, type Mode } from './pay.ts'
+import type { View } from './ui.tsx'
+
+function Waves() {
+  return (
+    <svg class="waves" viewBox="0 0 360 125" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="line">
+          <stop stop-color="#fd0b15" stop-opacity=".05" />
+          <stop offset=".52" stop-color="#ff282a" />
+          <stop offset=".78" stop-color="#b40006" />
+          <stop offset="1" stop-color="#ff1720" />
+        </linearGradient>
+      </defs>
+      {Array.from({ length: 36 }, (_, i) => (
+        <path
+          key={i}
+          d={`M -5 ${123 + i * 0.38} C ${95 + i * 1.3} ${139 - i}, ${150 + i * 0.3} ${39 + 2.8 * i}, ${217 + i} ${80 + i * 0.86} S ${339 + i * 0.1} ${39 + i * 1.05}, 370 ${-18 + i * 2.95}`}
+          stroke="url(#line)"
+          stroke-width=".7"
+          opacity={0.7 - i * 0.015}
+          fill="none"
+        />
+      ))}
+    </svg>
+  )
+}
+function Silk() {
+  return (
+    <svg viewBox="0 0 240 230" class="silk" aria-hidden="true">
+      <defs>
+        <linearGradient id="fold" x1="0%" x2="100%" y1="60%" y2="0%">
+          <stop stop-color="#080808" />
+          <stop offset=".47" stop-color="#240506" />
+          <stop offset=".59" stop-color="#9e030d" />
+          <stop offset=".65" stop-color="#360307" />
+          <stop offset=".84" stop-color="#080404" />
+          <stop offset="1" stop-color="#080808" />
+        </linearGradient>
+        <linearGradient id="glint" x1="0%" x2="92%" y1="70%" y2="30%">
+          <stop stop-color="#080808" />
+          <stop offset=".4" stop-color="#310304" />
+          <stop offset=".52" stop-color="#df0c19" />
+          <stop offset=".55" stop-color="#590005" />
+          <stop offset=".8" stop-color="#0d0808" />
+        </linearGradient>
+        <radialGradient id="shine">
+          <stop stop-color="#ff1b25" />
+          <stop offset=".5" stop-color="#870007" />
+          <stop offset="1" stop-color="#080808" stop-opacity="0" />
+        </radialGradient>
+        <filter id="blur">
+          <feGaussianBlur stdDeviation="5" />
+        </filter>
+      </defs>
+      <path fill="url(#fold)" d="M24 -36 C103 8 128 94 259 170 L242 -12Z" />
+      <path fill="url(#glint)" d="M130 -20 Q158 94 244 150 Q175 57 215 -10Z" />
+      <path fill="url(#fold)" d="M5 17 C60 127 177 110 240 223 L259 158 Q129 58 107 -27Z" />
+      <path filter="url(#blur)" fill="#ce0213" opacity=".5" d="M65 60 Q190 115 217 180Z" />
+      <path fill="url(#glint)" d="M8 49 C75 103 132 85 215 185 Q160 165 8 49Z" />
+      <path fill="url(#fold)" d="M45 184 Q164 140 136 119 Q175 140 209 181Z" />
+      <ellipse fill="url(#shine)" rx="88" ry="5" transform="translate(148 65) rotate(47)" />
+    </svg>
+  )
+}
+
+const modes = { month: 'Месяц', advance: 'Аванс', salary: 'Зарплата' }
+export function Home({ data, today, open, hour }: View & { hour: number }) {
+  const [mode, set] = useState<Mode>('month')
+  const [selected, select] = useState('')
+  const payments = [nextPayment('advance', today), nextPayment('salary', today)]
+  const period =
+    mode === 'month' ? selected || monthOf(today) : payments.find((p) => p.kind === mode)!.period
+  const amount = earnings(data, period, today)[mode]
+  const money = rub(amount.net)
+  const label =
+    mode === 'month'
+      ? 'за ' + monthName(period)
+      : mode === 'advance'
+        ? '1–15 ' + dateName(period + '-15', true).slice(3)
+        : 'за ' + monthName(period)
+  function pick(m: Mode) {
+    set(m)
+    select('')
+  }
+  return (
+    <div class="home">
+      <div class="welcome">
+        <Silk />
+        <div class="logo">REPLAY</div>
+        <p>
+          {greeting(hour)},<strong>{data.settings.name}</strong>
+        </p>
+      </div>
+      <div class="segment">
+        {(Object.keys(modes) as Mode[]).map((m) => (
+          <button key={m} aria-pressed={mode === m} onClick={() => pick(m)}>
+            {modes[m]}
+          </button>
+        ))}
+      </div>
+      <section class="hero card">
+        <Waves />
+        <div class="row">
+          <div>
+            <h2>{mode === 'month' ? 'Твой доход' : modes[mode]}</h2>
+            <p>{label}</p>
+          </div>
+          {mode === 'month' && (
+            <div class="step-month">
+              <button
+                disabled={period === '1900-01'}
+                aria-label="Предыдущий месяц"
+                onClick={() => select(moveMonth(period, -1))}
+              >
+                <ChevronLeft size={19} />
+              </button>
+              <button
+                disabled={period >= monthOf(today)}
+                aria-label="Следующий месяц"
+                onClick={() => select(moveMonth(period, 1))}
+              >
+                <ChevronRight size={19} />
+              </button>
+            </div>
+          )}
+        </div>
+        <div
+          class="figure"
+          key={mode + period}
+          style={{ fontSize: `min(${Math.min(15, 158 / money.length)}cqi, 62px)` }}
+        >
+          {money}
+        </div>
+        <p>
+          До НДФЛ <span>{rub(amount.gross)}</span>
+        </p>
+        {mode === 'salary' && (
+          <small>Часы с 16 по {dayOf(monthEnd(period))} число и доплаты за месяц</small>
+        )}
+      </section>
+      <div class="cards payouts">
+        {payments.map((p) => {
+          const Icon = p.kind === 'advance' ? WalletMinimal : CreditCard
+          const val = rub(earnings(data, p.period, today)[p.kind].net)
+          return (
+            <button key={p.kind} class="card payout" onClick={() => pick(p.kind)}>
+              <Icon size={23} />
+              <span>{modes[p.kind]}</span>
+              <b style={{ fontSize: `min(${Math.min(16, 163 / val.length)}cqi, 25px)` }}>{val}</b>
+              {p.date ? (
+                <>
+                  <span>{dateName(p.date)}</span>
+                  <small>{daysLeft(p.days!)}</small>
+                </>
+              ) : (
+                <small>Дата не подтверждена</small>
+              )}
+            </button>
+          )
+        })}
+      </div>
+      {payments.some((p) => !p.date) && (
+        <p class="hint">
+          Переносы выплат известны только на {coverage} годы. Суммы рассчитаны по периодам без учёта
+          неизвестных переносов.
+        </p>
+      )}
+      <div class="actions">
+        <button class="primary" onClick={() => open({ type: 'sale' })}>
+          <Plus />
+          Записать продажу
+        </button>
+        <button class="secondary" onClick={() => open({ type: 'shift' })}>
+          <Plus />
+          Записать смену
+        </button>
+      </div>
+    </div>
+  )
+}
