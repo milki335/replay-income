@@ -1,5 +1,15 @@
 import { useState } from 'preact/hooks'
-import { Plus, WalletMinimal, CreditCard, ChevronLeft, ChevronRight } from 'lucide-preact'
+import {
+  Plus,
+  WalletMinimal,
+  CreditCard,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
+  BusFront,
+  BadgePercent,
+  Award
+} from 'lucide-preact'
 import {
   dateName,
   daysLeft,
@@ -78,13 +88,45 @@ function Silk() {
 }
 
 const modes = { month: 'Месяц', advance: 'Аванс', salary: 'Зарплата' }
+
+function Breakdown({ mode, totals }: { mode: Mode; totals: ReturnType<typeof earnings> }) {
+  const hours = { month: totals.hours, advance: totals.firstHours, salary: totals.secondHours }[mode]
+  const pay = {
+    month: totals.advance.net + totals.second.net,
+    advance: totals.advance.net,
+    salary: totals.second.net
+  }[mode]
+  const rows = hours ? [{ Icon: Clock3, name: `Оплата за ${hours} ч`, net: pay }] : []
+  if (mode !== 'advance') {
+    if (totals.sales.net)
+      rows.push({ Icon: BadgePercent, name: 'Комиссия за продажи', net: totals.sales.net })
+    if (totals.travel.net) rows.push({ Icon: BusFront, name: 'Проезд', net: totals.travel.net })
+    if (totals.bonus.net) rows.push({ Icon: Award, name: 'Премия кассира', net: totals.bonus.net })
+  }
+  return (
+    <dl class="breakdown" aria-label="Начисления на руки">
+      {rows.map(({ Icon, name, net }) => (
+        <div key={name}>
+          <dt>
+            <Icon size={16} aria-hidden="true" />
+            {name}
+          </dt>
+          <dd>{rub(net)}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
 export function Home({ data, today, open, hour }: View & { hour: number }) {
   const [mode, set] = useState<Mode>('month')
   const [selected, select] = useState('')
   const payments = [nextPayment('advance', today), nextPayment('salary', today)]
   const period =
     mode === 'month' ? selected || monthOf(today) : payments.find((p) => p.kind === mode)!.period
-  const amount = earnings(data, period, today)[mode]
+  const totals = earnings(data, period, today)
+  const amount = totals[mode]
+  const showDetails = amount.net > 0
   const money = rub(amount.net)
   const label =
     mode === 'month'
@@ -97,7 +139,7 @@ export function Home({ data, today, open, hour }: View & { hour: number }) {
     select('')
   }
   return (
-    <div class="home">
+    <div class={showDetails ? 'home detailed' : 'home'}>
       <div class="welcome">
         <Silk />
         <div class="logo">REPLAY</div>
@@ -116,7 +158,10 @@ export function Home({ data, today, open, hour }: View & { hour: number }) {
         <Waves />
         <div class="row">
           <div>
-            <h2>{mode === 'month' ? 'Твой доход' : modes[mode]}</h2>
+            <h2>
+              {mode === 'month' ? 'Твой доход' : modes[mode]}
+              {showDetails && ' на руки'}
+            </h2>
             <p>{label}</p>
           </div>
           {mode === 'month' && (
@@ -148,14 +193,15 @@ export function Home({ data, today, open, hour }: View & { hour: number }) {
         <p>
           До НДФЛ <span>{rub(amount.gross)}</span>
         </p>
-        {mode === 'salary' && (
+        {showDetails && <Breakdown mode={mode} totals={totals} />}
+        {mode === 'salary' && !showDetails && (
           <small>Часы с 16 по {dayOf(monthEnd(period))} число и доплаты за месяц</small>
         )}
       </section>
       <div class="cards payouts">
         {payments.map((p) => {
           const Icon = p.kind === 'advance' ? WalletMinimal : CreditCard
-          const val = rub(earnings(data, p.period, today)[p.kind].net)
+          const val = rub((p.period === period ? totals : earnings(data, p.period, today))[p.kind].net)
           return (
             <button key={p.kind} class="card payout" onClick={() => pick(p.kind)}>
               <Icon size={23} />
