@@ -101,7 +101,7 @@ function Breakdown({ mode, totals }: { mode: Mode; totals: ReturnType<typeof ear
     if (totals.sales.net)
       rows.push({ Icon: BadgePercent, name: 'Комиссия за продажи', net: totals.sales.net })
     if (totals.travel.net) rows.push({ Icon: BusFront, name: 'Проезд', net: totals.travel.net })
-    if (totals.bonus.net) rows.push({ Icon: Award, name: 'Премия кассира', net: totals.bonus.net })
+    if (totals.bonus.net) rows.push({ Icon: Award, name: 'Премия продавца', net: totals.bonus.net })
   }
   return (
     <dl class="breakdown" aria-label="Начисления на руки">
@@ -131,11 +131,7 @@ export function Home({ data, today, open, hour }: View & { hour: number }) {
   const showDetails = amount.net > 0
   const money = rub(amount.net)
   const label =
-    mode === 'month'
-      ? 'за ' + monthName(period)
-      : mode === 'advance'
-        ? '1–15 ' + dateName(period + '-15', true).slice(3)
-        : 'за ' + monthName(period)
+    mode === 'advance' ? '1–' + dateName(period + '-' + totals.cutoff, true) : 'за ' + monthName(period)
   function pick(m: Mode) {
     set(m)
   }
@@ -199,7 +195,9 @@ export function Home({ data, today, open, hour }: View & { hour: number }) {
         </p>
         {showDetails && <Breakdown mode={mode} totals={totals} />}
         {mode === 'salary' && !showDetails && (
-          <small>Часы с 16 по {dayOf(monthEnd(period))} число и доплаты за месяц</small>
+          <small>
+            Часы с {totals.cutoff + 1} по {dayOf(monthEnd(period))} число и доплаты за месяц
+          </small>
         )}
       </section>
       <div class="cards payouts">

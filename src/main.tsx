@@ -1,21 +1,19 @@
 import { render } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { House, CalendarDays, ChartColumn, Settings as Gear } from 'lucide-preact'
+import { House, ChartColumn, Settings as Gear } from 'lucide-preact'
 import { localDay, monthOf } from './dates.ts'
 import type { Data } from './model.ts'
 import { load, save, type Snapshot } from './storage.ts'
 import type { Sheet } from './ui.tsx'
 import { Home } from './Home.tsx'
-import { Calendar } from './Calendar.tsx'
-import { Sales } from './Sales.tsx'
+import { Statistics } from './Statistics.tsx'
 import { Settings } from './Settings.tsx'
 import { Modal } from './Editors.tsx'
 import './styles.css'
 
 const tabs = [
   { name: 'Главная', Icon: House },
-  { name: 'Календарь', Icon: CalendarDays },
-  { name: 'Продажи', Icon: ChartColumn },
+  { name: 'Статистика', Icon: ChartColumn },
   { name: 'Настройки', Icon: Gear }
 ]
 const issue = (e: unknown) =>
@@ -29,8 +27,7 @@ function App() {
   const [tab, select] = useState(0)
   const [now, clock] = useState(new Date())
   const today = localDay(now)
-  const [calendar, setCalendar] = useState('')
-  const [sales, setSales] = useState('')
+  const [statsMonth, setStatsMonth] = useState('')
   const [stack, setStack] = useState<Sheet[]>([])
   const [toast, notify] = useState('')
   const [pending, busy] = useState(false)
@@ -111,9 +108,7 @@ function App() {
         {tab === 0 ? (
           <Home {...view} hour={now.getHours()} />
         ) : tab === 1 ? (
-          <Calendar {...view} month={calendar || monthOf(today)} set={setCalendar} />
-        ) : tab === 2 ? (
-          <Sales {...view} month={sales || monthOf(today)} set={setSales} />
+          <Statistics {...view} month={statsMonth || monthOf(today)} set={setStatsMonth} />
         ) : (
           <Settings {...view} />
         )}
@@ -125,10 +120,7 @@ function App() {
             key={i}
             aria-current={tab === i ? 'page' : undefined}
             onClick={() => {
-              if (tab === i) {
-                setCalendar('')
-                setSales('')
-              }
+              if (tab === i) setStatsMonth('')
               select(i)
               window.scrollTo(0, 0)
             }}

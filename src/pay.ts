@@ -23,23 +23,32 @@ export function shiftPay(shift: Pick<Shift, 'date' | 'paidHours'>): Money {
 }
 export function allowances(hours: number, plan: number) {
   const paid = Math.min(hours, plan)
-  return { travel: taxed(ratio(500000, paid, plan)), bonus: taxed(ratio(470000, paid, plan)) }
+  return {
+    travel: taxed(ratio(500000, paid, plan)),
+    bonus: hours >= 100 ? taxed(ratio(470000, paid, plan)) : zero()
+  }
 }
-export function earnings(data: Data, month: string, today: string) {
-  const plan = monthDays(month).filter((d) => planned(d, data.settings.scheduleRules)).length * 11
+export function monthlyShifts(data: Data, month: string, today: string) {
+  const cutoff = month.endsWith('-12') ? 21 : 15
+  const shifts = data.shifts.filter((s) => monthOf(s.date) === month && s.date <= today)
   let hours = 0,
     firstHours = 0,
     advance = zero(),
-    second = zero(),
-    sales = zero()
-  for (const shift of data.shifts) {
-    if (shift.date > today || monthOf(shift.date) !== month) continue
+    second = zero()
+  for (const shift of shifts) {
     hours += shift.paidHours
-    if (dayOf(shift.date) <= 15) {
+    if (dayOf(shift.date) <= cutoff) {
       firstHours += shift.paidHours
       advance = add(advance, shiftPay(shift))
     } else second = add(second, shiftPay(shift))
   }
+  return { shifts, cutoff, hours, firstHours, secondHours: hours - firstHours, advance, second }
+}
+
+export function earnings(data: Data, month: string, today: string) {
+  const { cutoff, hours, firstHours, secondHours, advance, second } = monthlyShifts(data, month, today)
+  const plan = monthDays(month).filter((d) => planned(d, data.settings.scheduleRules)).length * 11
+  let sales = zero()
   for (const sale of data.sales) {
     if (sale.date <= today && monthOf(sale.date) === month)
       sales = add(sales, commission(sale.amountCents, sale.items))
@@ -51,9 +60,10 @@ export function earnings(data: Data, month: string, today: string) {
     salary,
     month: add(advance, salary),
     plan,
+    cutoff,
     hours,
     firstHours,
-    secondHours: hours - firstHours,
+    secondHours,
     travel,
     bonus,
     sales,

@@ -4,9 +4,8 @@ import { titleCase, monthName, moveMonth, plural, dateName } from './dates.ts'
 import { rub, rate, commission } from './pay.ts'
 
 export type Sheet =
-  | { type: 'sale'; sale?: Sale; date?: string }
-  | { type: 'shift'; shift?: Shift; date?: string }
-  | { type: 'day'; date: string }
+  | { type: 'sale'; sale?: Sale }
+  | { type: 'shift'; shift?: Shift }
   | { type: 'name' | 'start' }
   | { type: 'confirm'; title: string; text: string; action: string; replacement: Data; message: string }
 export type Open = (s: Sheet) => void

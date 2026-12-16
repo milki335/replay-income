@@ -42,22 +42,36 @@ test('Праздники и неполная смена вне графика', 
   assert.deepEqual(shiftPay(shift('2026-03-08', 3)), { net: 163200, gross: 187200 })
   assert.equal(holiday('2026-05-11'), false)
 })
-test('Проезд и премия начисляются отдельно и ограничены 100%', () => {
+test('Проезд с первого часа, премия со 100 часов за всю выработку, обе доплаты ограничены планом', () => {
   assert.deepEqual(allowances(0, 165), { travel: { gross: 0, net: 0 }, bonus: { gross: 0, net: 0 } })
-  assert.deepEqual(allowances(77, 154), {
-    travel: { gross: 250000, net: 217500 },
-    bonus: { gross: 235000, net: 204450 }
-  })
-  assert.deepEqual(allowances(11, 165), {
-    travel: { gross: 33333, net: 29000 },
-    bonus: { gross: 31333, net: 27260 }
-  })
+  assert.deepEqual(allowances(1, 165).travel, { gross: 3030, net: 2636 })
+  assert.deepEqual(allowances(99, 160).bonus, { gross: 0, net: 0 })
+  assert.deepEqual(allowances(100, 160).bonus, { gross: 293750, net: 255563 })
+  assert.deepEqual(allowances(120, 160).bonus, { gross: 352500, net: 306675 })
+  assert.deepEqual(allowances(160, 160).bonus, { gross: 470000, net: 408900 })
   assert.deepEqual(allowances(170, 165), {
     travel: { gross: 500000, net: 435000 },
     bonus: { gross: 470000, net: 408900 }
   })
 })
-test('Разделение по 15/16 числам, отсечение будущих и соседних месяцев', () => {
+test('В ноябре и январе аванс заканчивается 15-го, каждый декабрь — 21-го', () => {
+  for (const [month, end] of [
+    ['2026-11', 15],
+    ['2026-12', 21],
+    ['2027-01', 15],
+    ['2027-12', 21]
+  ]) {
+    const data = empty()
+    data.shifts = [shift(month + '-' + end, 3), shift(month + '-' + (end + 1), 2)]
+    const e = earnings(data, month, '2028-01-13')
+    assert.equal(e.firstHours, 3)
+    assert.equal(e.secondHours, 2)
+    assert.equal(e.advance.net, 3 * 27200)
+    assert.equal(e.salary.net, 2 * 27200 + e.travel.net)
+    assert.equal(e.month.net, 5 * 27200 + e.travel.net)
+  }
+})
+test('Декабрьский аванс, отсечение будущих и соседних месяцев', () => {
   const data = empty()
   data.shifts = [
     shift('2026-11-30'),
@@ -77,10 +91,10 @@ test('Разделение по 15/16 числам, отсечение буду�
   const e = earnings(data, '2026-12', '2026-12-16')
   assert.equal(e.hours, 14)
   assert.equal(e.plan, 176)
-  assert.deepEqual(e.advance, { net: 12 * 27200, gross: 12 * 31200 })
-  assert.equal(e.secondHours, 2)
-  assert.equal(e.salary.net, 2 * 27200 + 34800 + e.travel.net + e.bonus.net)
-  assert.equal(e.salary.gross, 2 * 31200 + 40000 + e.travel.gross + e.bonus.gross)
+  assert.deepEqual(e.advance, { net: 14 * 27200, gross: 14 * 31200 })
+  assert.equal(e.secondHours, 0)
+  assert.equal(e.salary.net, 34800 + e.travel.net)
+  assert.equal(e.salary.gross, 40000 + e.travel.gross)
   assert.equal(e.month.net, e.advance.net + e.salary.net)
   assert.equal(earnings(data, '2026-12', '2027-01-13').hours, 25)
   assert.deepEqual(earnings(data, '2027-01', '2026-12-31').month, { net: 0, gross: 0 })

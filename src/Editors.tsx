@@ -11,9 +11,8 @@ import {
   type Sale,
   type Shift
 } from './model.ts'
-import { dateName, monthOf, holiday, validDay } from './dates.ts'
+import { holiday, validDay } from './dates.ts'
 import { commission, rate, rub, priceInput, parsePrice, shiftPay } from './pay.ts'
-import { Day, Grid } from './Calendar.tsx'
 import { deleteEntry, type View, type Sheet } from './ui.tsx'
 
 type Editor = View & { commit: (data: Data, message: string) => void }
@@ -85,15 +84,8 @@ function Submit({
     </button>
   )
 }
-function SaleForm({
-  data,
-  today,
-  sale,
-  initial,
-  open,
-  commit
-}: Editor & { sale?: Sale; initial?: string }) {
-  const [date, setDate] = useState(sale?.date ?? initial ?? today)
+function SaleForm({ data, today, sale, open, commit }: Editor & { sale?: Sale }) {
+  const [date, setDate] = useState(sale?.date ?? today)
   const [price, setPrice] = useState(sale ? priceInput(sale.amountCents) : '')
   const [items, setCount] = useState(sale?.items ?? 1)
   const amountCents = parsePrice(price)
@@ -141,67 +133,51 @@ function SaleForm({
     </form>
   )
 }
-function ShiftForm(props: Editor & { shift?: Shift; initial?: string }) {
-  const { today, data, commit, shift, initial, open } = props
-  const [date, setDate] = useState(shift?.date ?? initial ?? today)
-  const [month, setMonth] = useState(monthOf(date))
+function ShiftForm(props: Editor & { shift?: Shift }) {
+  const { today, data, commit, shift, open } = props
+  const [date, setDate] = useState(shift?.date ?? today)
   const [mode, choose] = useState(shift && shift.paidHours < 11 ? 1 : 0)
   const [hours, setHours] = useState(shift?.paidHours ?? 5)
-  const [days, setDays] = useState<string[]>([])
+
   const paidHours = mode === 0 ? 11 : hours
   const busy = data.shifts.some((s) => s.date === date && s.id !== shift?.id && date !== shift?.date)
-  const multi = mode === 2
-  const enabled = multi ? days.length > 0 : validDay(date) && date <= today && !busy
-  const toggle = (d: string) => setDays(days.includes(d) ? days.filter((day) => day !== d) : [...days, d])
+  const enabled = validDay(date) && date <= today && !busy
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault()
         if (!enabled) return
-        const shifts = multi
-          ? [...data.shifts, ...days.map((d) => ({ ...newEntry(d), paidHours: 11 }))]
-          : upsert(data.shifts, { ...(shift ?? newEntry(date)), date, paidHours })
-        commit({ ...data, shifts }, multi ? 'Смены добавлены' : shift ? 'Смена изменена' : 'Смена записана')
+        const shifts = upsert(data.shifts, { ...(shift ?? newEntry(date)), date, paidHours })
+        commit({ ...data, shifts }, shift ? 'Смена изменена' : 'Смена записана')
       }}
     >
       <div>
         <span class="label">Тип смены</span>
         <div class="segment">
-          {['Полная', 'Неполная', 'Несколько'].slice(0, shift ? 2 : 3).map((s, i) => (
+          {['Полная', 'Неполная'].map((s, i) => (
             <button type="button" key={i} aria-pressed={mode === i} onClick={() => choose(i)}>
               {s}
             </button>
           ))}
         </div>
       </div>
-      {multi ? (
-        <div class="multi">
-          <p class="hint">
-            Выберите даты полных смен по 11 оплачиваемых часов. График не изменится. Дни с записями смен
-            недоступны.
-          </p>
-          <Grid {...props} month={month} set={setMonth} selected={days} toggle={toggle} />
-          <p>Выбрано дней — {days.length}</p>
-        </div>
+      <DateField value={date} set={setDate} max={today} />
+      {mode === 1 ? (
+        <Counter name="Оплачиваемые часы" value={hours} set={setHours} max={11} />
       ) : (
-        <>
-          <DateField value={date} set={setDate} max={today} />
-          {mode === 1 ? (
-            <Counter name="Оплачиваемые часы" value={hours} set={setHours} max={11} />
-          ) : (
-            <p class="hint">10:00–22:00 · 11 оплачиваемых часов, 1 час обеда</p>
-          )}
-          {busy ? (
-            <p role="alert">На эту дату уже есть смена. Её можно изменить в календаре.</p>
-          ) : (
-            <div class="summary row">
-              <span>За часы на руки{holiday(date) && <small>Праздник · ставка ×2</small>}</span>
-              <b>{rub(shiftPay({ date, paidHours }).net)}</b>
-            </div>
-          )}
-        </>
+        <p class="hint">10:00–22:00 · 11 оплачиваемых часов, 1 час обеда</p>
       )}
-      <Submit disabled={!enabled}>{multi ? 'Добавить смены' : 'Сохранить'}</Submit>
+      {busy ? (
+        <p role="alert">
+          На эту дату уже есть смена. Измените её в разделе «Статистика» → «Смены за месяц».
+        </p>
+      ) : (
+        <div class="summary row">
+          <span>За часы на руки{holiday(date) && <small>Праздник · ставка ×2</small>}</span>
+          <b>{rub(shiftPay({ date, paidHours }).net)}</b>
+        </div>
+      )}
+      <Submit disabled={!enabled} />
       {shift && (
         <button type="button" class="danger remove" onClick={() => deleteEntry(data, shift, open)}>
           <Trash2 />
@@ -269,11 +245,9 @@ export function Modal(
           : 'Запись смены'
         : s.type === 'confirm'
           ? s.title
-          : s.type === 'day'
-            ? dateName(s.date, true)
-            : s.type === 'name'
-              ? 'Имя'
-              : 'Старт графика'
+          : s.type === 'name'
+            ? 'Имя'
+            : 'Старт графика'
   return (
     <dialog
       ref={ref}
@@ -295,11 +269,9 @@ export function Modal(
         </div>
         <fieldset disabled={pending}>
           {s.type === 'sale' ? (
-            <SaleForm {...props} sale={s.sale} initial={s.date} />
+            <SaleForm {...props} sale={s.sale} />
           ) : s.type === 'shift' ? (
-            <ShiftForm {...props} shift={s.shift} initial={s.date} />
-          ) : s.type === 'day' ? (
-            <Day {...props} date={s.date} />
+            <ShiftForm {...props} shift={s.shift} />
           ) : s.type === 'confirm' ? (
             <div class="confirm">
               <p>{s.text}</p>

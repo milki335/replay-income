@@ -8,7 +8,8 @@ test('mobile layout', async ({ page }, info) => {
   await expect(page.getByText('Кирилл', { exact: true })).toBeVisible()
   for (const width of [390, 320, 430]) {
     await page.setViewportSize({ width, height: width === 320 ? 667 : 844 })
-    for (const name of ['Главная', 'Календарь', 'Продажи', 'Настройки']) {
+    await expect(page.locator('nav button')).toHaveText(['Главная', 'Статистика', 'Настройки'])
+    for (const name of ['Главная', 'Статистика', 'Настройки']) {
       await page.getByRole('button', { name, exact: true }).click()
       await expect(page.locator('nav [aria-current]')).toHaveText(name)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)

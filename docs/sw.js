@@ -1,6 +1,6 @@
 const prefix = 'replay-' + self.registration.scope + '-'
-const version = prefix + 'e305bfd4dcacc4446ce0'
-const files = ["assets/index-HNDlr4wA.css","assets/index-k-5rBA9N.js","icons/apple-touch-icon.png","icons/r-192.png","icons/r-512.png","icons/r-64.png","index.html","manifest.webmanifest"]
+const version = prefix + '2c5884f563f767e309e6'
+const files = ["assets/index-B0ws9fuM.js","assets/index-CEM7VuuV.css","icons/apple-touch-icon.png","icons/r-192.png","icons/r-512.png","icons/r-64.png","index.html","manifest.webmanifest"]
 const root = new URL('./', self.location.href)
 const allowed = new Set(files.map((path) => new URL(path, root).href))
 
