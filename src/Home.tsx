@@ -21,7 +21,7 @@ import {
   monthEnd,
   coverage
 } from './dates.ts'
-import { earnings, nextPayment, paymentForPeriod, rub, type Mode } from './pay.ts'
+import { earnings, formatHours, nextPayment, paymentForPeriod, rub, type Mode } from './pay.ts'
 import type { View } from './ui.tsx'
 import type { Sale } from './model.ts'
 import { beta } from './edition.ts'
@@ -100,7 +100,7 @@ function Breakdown({ mode, totals }: { mode: Mode; totals: ReturnType<typeof ear
     advance: totals.advance.net,
     salary: totals.second.net
   }[mode]
-  const rows = hours ? [{ Icon: Clock3, name: `Оплата за ${hours} ч`, net: pay }] : []
+  const rows = hours ? [{ Icon: Clock3, name: `Оплата за ${formatHours(hours)} ч`, net: pay }] : []
   if (mode !== 'advance') {
     if (totals.sales.net)
       rows.push({ Icon: BadgePercent, name: 'Комиссия за продажи', net: totals.sales.net })

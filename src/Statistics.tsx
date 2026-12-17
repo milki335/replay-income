@@ -12,7 +12,7 @@ import {
 } from 'lucide-preact'
 import { dayOf, dateName, monthDays, monthOf, holiday } from './dates.ts'
 import { latest, planned, type Shift } from './model.ts'
-import { monthlyShifts, rub, shiftPay } from './pay.ts'
+import { formatHours, monthlyShifts, rub, shiftPay } from './pay.ts'
 import { Heading, MonthArrows, Receipt, Delete, deleteEntry, type View } from './ui.tsx'
 import { beta } from './edition.ts'
 import { Highlights } from '../beta/Records.tsx'
@@ -26,7 +26,7 @@ function ShiftRow({ data, open, shift }: Pick<View, 'data' | 'open'> & { shift: 
             {dateName(shift.date)}
             {holiday(shift.date) && ' · ×2'}
           </small>
-          <b>{shift.paidHours} ч</b>
+          <b>{formatHours(shift.paidHours)} ч</b>
         </span>
         <span>
           <small>
@@ -79,8 +79,8 @@ export function Statistics({
       label: 'UPT',
       value: (list.length ? items / list.length : 0).toFixed(2).replace('.', ',')
     },
-    { Icon: Timer, label: range, value: (first ? firstHours : secondHours) + ' ч' },
-    { Icon: Clock3, label: 'За месяц', value: hours + ' ч' }
+    { Icon: Timer, label: range, value: formatHours(first ? firstHours : secondHours) + ' ч' },
+    { Icon: Clock3, label: 'За месяц', value: formatHours(hours) + ' ч' }
   ]
   const values = byDay.map((v) => v[metric])
   const max = Math.max(...values)

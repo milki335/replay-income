@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
 import { empty } from '../src/model.ts'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -28,13 +29,14 @@ test('BETA · Сегодня, прогноз, рекорды, отмена и и
   const photo = (name: string) =>
     page.screenshot({ path: '.tools/' + info.project.name + '-beta-' + name + '.png' })
   const total = page.locator('.figure')
-  await expect(page.locator('.timeline i')).toHaveCount(12)
-  await expect(page.locator('.timeline .done')).toHaveCount(0)
+  await expect(page.locator('.timeline')).toHaveCount(0)
   await expect(page.locator('.home')).not.toContainText('Премия продавца')
   await photo('start')
   await click(page, 'Записать смену')
+  await expect(page.getByRole('dialog')).not.toContainText(/обед|перерыв/i)
   await click(page, 'Сохранить')
   await expect(total).toHaveText('1 496 ₽')
+  await expect(page.locator('.timeline i')).toHaveCount(12)
   await sell(page, '25000', '3')
   await expect(total).toHaveText('2 148,50 ₽')
   await expect(page.locator('.sales-now')).toContainText('25 000 ₽')
@@ -107,8 +109,8 @@ for (const [width, height] of [
     await expect(page.locator('.home .actions:last-child')).toBeVisible()
     await checkScreen('today')
     await click(page, 'Месяц')
-    await expect(page.locator('.projection strong')).toHaveText('≈ 27 547 ₽')
-    await expect(page.locator('.projection .row b')).toHaveText(['8 смен · 88 ч', '≈ 1 435,50 ₽'])
+    await expect(page.locator('.projection strong')).toHaveText('≈ 27 706 ₽')
+    await expect(page.locator('.projection .row b')).toHaveText(['8 смен · 88 ч', '≈ 1 595 ₽'])
     await expect(page.locator('.projection small')).toHaveCount(0)
     await checkScreen('month')
     await click(page, 'Зарплата')
@@ -126,13 +128,14 @@ for (const [width, height] of [
       '10 000 ₽',
       '1 в.',
       '10 000 ₽',
-      '1 588,24 ₽'
+      '1 438,11 ₽'
     ])
     await checkScreen('empty')
     await click(page, 'Предыдущий месяц')
     await expect(page.locator('.switch')).toContainText('Ноябрь 2026')
     await expect(page.locator('.averages small')).toHaveText(['За смену на руки'])
-    await expect(page.locator('.averages b')).toHaveText('1 588,24 ₽')
+    await expect(page.locator('.averages b')).toHaveText('1 438,11 ₽')
+    await expect(page.locator('.stats .card b').last()).toHaveText('4,5 ч')
     await expect(button(page, 'Итоги месяца')).toBeVisible()
     await expect(page.locator('.stats .card').nth(2)).toContainText('Вещи')
     await page.locator('.records summary').click()
@@ -149,6 +152,98 @@ for (const [width, height] of [
     await checkScreen('settings')
   })
 }
+test('BETA · длительность неполной смены сохраняется при правке, смене типа и импорте', async ({
+  page
+}, info) => {
+  const form = page.getByRole('dialog')
+  const timeline = page.locator('.timeline')
+  const submit = async () => {
+    await click(page, 'Сохранить')
+    await expect(form).toHaveCount(0)
+  }
+  const edit = async () => {
+    await click(page, 'Статистика')
+    await page.locator('.shifts:not(.records) summary').click()
+    await click(page, 'Изменить смену')
+  }
+  await click(page, 'Записать смену')
+  await click(page, 'Неполная')
+  await expect(form).not.toContainText(/обед|перерыв/i)
+  await expect(form.locator('.counter b')).toHaveText('5')
+  await expect(form.locator('.summary b')).toHaveText('1 224 ₽')
+  await page.screenshot({ path: '.tools/' + info.project.name + '-shift-five.png' })
+  await submit()
+  await expect(timeline).toHaveCount(0)
+  await expect(page.locator('.live-status')).toHaveText('4,5 ч')
+  await expect(page.locator('.figure')).toHaveText('1 224 ₽')
+  await click(page, 'Аванс')
+  await expect(page.locator('.breakdown dt')).toHaveText('Оплата за 4,5 ч')
+  await expect(page.locator('.figure')).toHaveText('1 224 ₽')
+  await click(page, 'Месяц')
+  await expect(page.locator('.figure')).toHaveText('1 335,22 ₽')
+  await page.reload()
+  await expect(page.locator('.figure')).toHaveText('1 224 ₽')
+  await page.screenshot({ path: '.tools/' + info.project.name + '-today-five.png' })
+  await edit()
+  await expect(form.locator('.counter b')).toHaveText('5')
+  await submit()
+  await expect(page.locator('.shifts .edit b')).toHaveText('4,5 ч')
+  await click(page, 'Настройки')
+  const download = page.waitForEvent('download')
+  await page.getByText('Экспорт данных').click()
+  const buffer = await readFile(await (await download).path())
+  expect(JSON.parse(buffer.toString()).shifts[0]).toMatchObject({ durationHours: 5, paidHours: 4.5 })
+  await edit()
+  await click(page, 'Полная')
+  await submit()
+  await click(page, 'Главная')
+  await expect(timeline.locator('.done')).toHaveCount(6)
+  await edit()
+  await click(page, 'Неполная')
+  await expect(form.locator('.counter b')).toHaveText('11')
+  await expect(form.locator('.summary b')).toHaveText('2 720 ₽')
+  await submit()
+  await click(page, 'Главная')
+  await expect(timeline).toHaveCount(0)
+  await click(page, 'Настройки')
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'test.json', mimeType: 'application/json', buffer })
+  await click(page, 'Заменить данные')
+  await expect(form).toHaveCount(0)
+  await click(page, 'Главная')
+  await expect(page.locator('.figure')).toHaveText('1 224 ₽')
+  await edit()
+  await expect(form.locator('.counter b')).toHaveText('5')
+  await click(page, 'Увеличить')
+  await expect(form.locator('.summary b')).toHaveText('1 496 ₽')
+  await submit()
+  await expect(page.locator('.shifts .edit b')).toHaveText('5,5 ч')
+})
+test('BETA · перенос старой смены на другой день не меняет оплаченные часы', async ({ page }) => {
+  const data = empty()
+  data.shifts = [{ id: 'old', createdAt: '2026-12-16T10:00:00.000Z', date: '2026-12-16', paidHours: 5 }]
+  await click(page, 'Настройки')
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({
+      name: 'old.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(data))
+    })
+  await click(page, 'Заменить данные')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await click(page, 'Статистика')
+  await page.locator('.shifts:not(.records) summary').click()
+  await click(page, 'Изменить смену')
+  await page.locator('dialog input[type=date]').fill('2026-12-17')
+  await expect(page.locator('.summary b')).toHaveText('1 360 ₽')
+  await click(page, 'Сохранить')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await click(page, 'Главная')
+  await expect(page.locator('.figure')).toHaveText('1 360 ₽')
+  await expect(page.locator('.timeline')).toHaveCount(0)
+})
 test('BETA · установка, отдельное хранилище и работа без сети', async ({ page, context }) => {
   await ready(page)
   const manifest = await page.evaluate(async () => {
@@ -248,7 +343,7 @@ test('BETA · 99 → 100 ч, фокус на сумме и анимация на
   for (let n = 0; n < 4; n++) await click(page, 'Уменьшить')
   await click(page, 'Сохранить')
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.locator('.timeline .done')).toHaveCount(0)
+  await expect(page.locator('.timeline')).toHaveCount(0)
   await click(page, 'Зарплата')
   await expect(page.locator('.breakdown dt')).toHaveText(['Проезд', 'Премия продавца'])
   await expect(page.locator('.breakdown dd')).toHaveText(['2 471,59 ₽', '2 323,29 ₽'])

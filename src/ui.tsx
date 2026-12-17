@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, Plus, Pencil, Trash2 } from 'lucide-preact'
 import { without, type Data, type Sale, type Shift } from './model.ts'
 import { titleCase, monthName, moveMonth, plural, dateName } from './dates.ts'
-import { rub, rate, commission } from './pay.ts'
+import { rub, rate, commission, formatHours } from './pay.ts'
 
 export type Sheet =
   | { type: 'sale'; sale?: Sale }
@@ -62,7 +62,7 @@ export function deleteEntry(data: Data, item: Sale | Shift, open: Open) {
   const replacement = sale
     ? { ...data, sales: without(data.sales, item.id) }
     : { ...data, shifts: without(data.shifts, item.id) }
-  const value = sale ? rub(item.amountCents) : item.paidHours + ' ч'
+  const value = sale ? rub(item.amountCents) : formatHours(item.paidHours) + ' ч'
   open({
     type: 'confirm',
     title: sale ? 'Удалить продажу?' : 'Удалить смену?',

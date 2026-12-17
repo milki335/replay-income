@@ -12,7 +12,7 @@ import {
   CalendarDays
 } from 'lucide-preact'
 import { dateName, monthName, monthOf, titleCase, moveMonth } from '../src/dates.ts'
-import { earnings, rub } from '../src/pay.ts'
+import { earnings, formatHours, rub } from '../src/pay.ts'
 import type { Data } from '../src/model.ts'
 import { itemCount } from '../src/ui.tsx'
 import { records, recordNames, type Best, type Win } from './insights.ts'
@@ -122,7 +122,7 @@ function Report({ data, today, month, close }: Props & { close: () => void }) {
     [
       'Доход на руки',
       rub(total.month.net),
-      `Смены — ${entries.shifts.length} · Часы — ${total.hours}`,
+      `Смены — ${entries.shifts.length} · Часы — ${formatHours(total.hours)}`,
       previous.month.net ? `К прошлому полному месяцу  ${diff < 0 ? '−' : '+'}${rub(Math.abs(diff))}` : ''
     ],
     [

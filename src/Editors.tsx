@@ -4,6 +4,7 @@ import { CalendarDays, Minus, Plus, X, Trash2 } from 'lucide-preact'
 import type { ComponentChildren } from 'preact'
 import {
   newEntry,
+  paidHoursFor,
   upsert,
   changeStart,
   validName,
@@ -163,9 +164,14 @@ function ShiftForm(props: Editor & { shift?: Shift }) {
   const { today, data, commit, shift, open } = props
   const [date, setDate] = useState(shift?.date ?? today)
   const [mode, choose] = useState(shift && shift.paidHours < 11 ? 1 : 0)
-  const [hours, setHours] = useState(shift?.paidHours ?? 5)
+  const initialHours = shift?.durationHours ?? (shift?.paidHours === 11 ? 12 : shift?.paidHours)
+  const [hours, setHours] = useState(Math.min(11, initialHours ?? 5))
 
-  const paidHours = mode === 0 ? 11 : hours
+  const duration = mode === 0 ? 12 : hours
+  // Preserve the original paid time on date-only edits of older entries.
+  const unchanged = shift && duration === initialHours
+  const durationHours = unchanged ? shift.durationHours : beta ? duration : undefined
+  const paidHours = unchanged ? shift.paidHours : beta ? paidHoursFor(duration) : mode === 0 ? 11 : hours
   const busy = data.shifts.some((s) => s.date === date && s.id !== shift?.id && date !== shift?.date)
   const enabled = validDay(date) && date <= today && !busy
   return (
@@ -173,7 +179,7 @@ function ShiftForm(props: Editor & { shift?: Shift }) {
       onSubmit={(e) => {
         e.preventDefault()
         if (!enabled) return
-        const shifts = upsert(data.shifts, { ...(shift ?? newEntry(date)), date, paidHours })
+        const shifts = upsert(data.shifts, { ...(shift ?? newEntry(date)), date, durationHours, paidHours })
         commit({ ...data, shifts }, shift ? 'Смена изменена' : 'Смена записана')
       }}
     >
@@ -189,9 +195,14 @@ function ShiftForm(props: Editor & { shift?: Shift }) {
       </div>
       <DateField value={date} set={setDate} max={today} />
       {mode === 1 ? (
-        <Counter name="Оплачиваемые часы" value={hours} set={setHours} max={11} />
+        <Counter
+          name={beta ? 'Часов на работе' : 'Оплачиваемые часы'}
+          value={hours}
+          set={setHours}
+          max={11}
+        />
       ) : (
-        <p class="hint">10:00–22:00 · 11 оплачиваемых часов, 1 час обеда</p>
+        <p class="hint">{beta ? '10:00–22:00' : '10:00–22:00 · 11 оплачиваемых часов, 1 час обеда'}</p>
       )}
       {busy ? (
         <p role="alert">

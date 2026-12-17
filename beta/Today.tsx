@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'preact/hooks'
 import { BadgePercent, Clock3, TrendingUp, ChevronDown } from 'lucide-preact'
 import { dateName, plural } from '../src/dates.ts'
 import type { Data, Sale } from '../src/model.ts'
-import { commission, rub } from '../src/pay.ts'
+import { commission, formatHours, rub } from '../src/pay.ts'
 import { daily, forecast } from './insights.ts'
 
 type DayProps = { data: Data; today: string; hour: number }
@@ -38,7 +38,7 @@ export function Today({ data, today, hour, recent }: DayProps & { recent?: Sale 
   const status = !d.shift
     ? 'Нет смены'
     : !full
-      ? d.shift.paidHours + ' ч'
+      ? formatHours(d.shift.paidHours) + ' ч'
       : hour >= 22
         ? 'Завершена'
         : hour < 10
@@ -60,11 +60,13 @@ export function Today({ data, today, hour, recent }: DayProps & { recent?: Sale 
       <div class="sales-now">
         Продажи <b>{rub(d.sales)}</b>
       </div>
-      <div class="timeline" aria-hidden="true">
-        {Array.from({ length: 12 }, (_, i) => (
-          <i key={i} class={full && i < d.ticks ? 'done' : ''} />
-        ))}
-      </div>
+      {full && (
+        <div class="timeline" aria-hidden="true">
+          {Array.from({ length: 12 }, (_, i) => (
+            <i key={i} class={i < d.ticks ? 'done' : ''} />
+          ))}
+        </div>
+      )}
       <dl class="breakdown">
         <div>
           <dt>

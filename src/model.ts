@@ -7,6 +7,10 @@ export interface Entry {
 }
 export interface Shift extends Entry {
   paidHours: number
+  durationHours?: number
+}
+export function paidHoursFor(durationHours: number) {
+  return durationHours - Math.min(2, Math.floor(durationHours / 4)) / 2
 }
 export interface Sale extends Entry {
   amountCents: number
@@ -104,6 +108,12 @@ export function validate(input: unknown): Data {
     return { ...entry(sale), amountCents: sale.amountCents, items: sale.items }
   })
   const shifts = d.shifts.map((shift) => {
+    if (shift?.durationHours !== undefined) {
+      const { durationHours, paidHours } = shift
+      requireValid(positive(durationHours, 12) && paidHours === paidHoursFor(durationHours))
+      return { ...entry(shift), durationHours, paidHours }
+    }
+    // Older entries already store paid hours. Do not recalculate them on import.
     requireValid(positive(shift?.paidHours, 11))
     return { ...entry(shift), paidHours: shift.paidHours }
   })

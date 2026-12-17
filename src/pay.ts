@@ -17,15 +17,18 @@ function ratio(cents: number, n: number, d: number) {
 const taxed = (gross: number): Money => ({ gross, net: ratio(gross, 87, 100) })
 export const rate = (items: number) => (items === 1 ? 1 : 3)
 export const commission = (cents: number, items: number) => taxed(ratio(cents, rate(items), 100))
+export const formatHours = (hours: number) => String(hours).replace('.', ',')
 export function shiftPay(shift: Pick<Shift, 'date' | 'paidHours'>): Money {
   const hours = shift.paidHours * (holiday(shift.date) ? 2 : 1)
   return { gross: hours * 31200, net: hours * 27200 }
 }
 export function allowances(hours: number, plan: number) {
-  const paid = Math.min(hours, plan)
+  // Keep the proportion exact in half-hour units for BigInt arithmetic.
+  const paidUnits = Math.min(hours, plan) * 2
+  const planUnits = plan * 2
   return {
-    travel: taxed(ratio(500000, paid, plan)),
-    bonus: hours >= 100 ? taxed(ratio(470000, paid, plan)) : zero()
+    travel: taxed(ratio(500000, paidUnits, planUnits)),
+    bonus: hours >= 100 ? taxed(ratio(470000, paidUnits, planUnits)) : zero()
   }
 }
 export function monthlyShifts(data: Data, month: string, today: string) {

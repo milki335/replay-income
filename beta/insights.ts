@@ -1,5 +1,5 @@
 import { addDays, monthDays, monthOf } from '../src/dates.ts'
-import { type Data, planned } from '../src/model.ts'
+import { type Data, paidHoursFor, planned } from '../src/model.ts'
 import { allowances, commission, earnings, shiftPay } from '../src/pay.ts'
 
 // A 10–22 shift has twelve clock hours and eleven paid hours.
@@ -13,8 +13,8 @@ export function daily(data: Data, day: string, hour: number) {
     count = 0,
     items = 0
   for (const shift of shifts) {
-    const full = shiftPay(shift).net
-    wage += shift.paidHours === 11 ? Math.round((full * ticks) / 12) : full
+    const paidHours = shift.paidHours === 11 ? paidHoursFor(ticks) : shift.paidHours
+    wage += shiftPay({ date: day, paidHours }).net
   }
   for (const s of data.sales) {
     if (s.date !== day) continue
@@ -48,7 +48,7 @@ export function forecast(data: Data, today: string, hour: number) {
   const projected = allowances(current.hours + hours, current.plan)
   const extras = projected.travel.net + projected.bonus.net - current.travel.net - current.bonus.net
   // Today's full wage is already included for a logged shift. Project only remaining sales.
-  const part = ((12 - elapsed(hour)) * 11) / 12
+  const part = 11 - paidHoursFor(elapsed(hour))
   const remaining = hours + (logged?.paidHours === 11 ? part : future.includes(today) ? part - 11 : 0)
   const fees = Math.round(pace * remaining)
   return {
