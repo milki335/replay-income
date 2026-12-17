@@ -25,7 +25,7 @@ import { earnings, nextPayment, paymentForPeriod, rub, type Mode } from './pay.t
 import type { View } from './ui.tsx'
 import type { Sale } from './model.ts'
 import { beta } from './edition.ts'
-import { Today, Bonus, Projection, DailySummary } from '../beta/Today.tsx'
+import { Today, Projection, DailySummary } from '../beta/Today.tsx'
 
 function Waves() {
   return (
@@ -209,7 +209,7 @@ export function Home({ data, today, open, hour, recent }: View & { hour: number;
               До НДФЛ <span>{rub(amount.gross)}</span>
             </p>
             {showDetails && <Breakdown mode={mode} totals={totals} />}
-            {mode === 'salary' && !showDetails && (
+            {!beta && mode === 'salary' && !showDetails && (
               <small>
                 Часы с {totals.cutoff + 1} по {dayOf(monthEnd(period))} число и доплаты за месяц
               </small>
@@ -257,12 +257,7 @@ export function Home({ data, today, open, hour, recent }: View & { hour: number;
           Записать смену
         </button>
       </div>
-      {mode === 'today' && (
-        <>
-          <Bonus info={totals} />
-          <DailySummary data={data} today={today} hour={hour} />
-        </>
-      )}
+      {mode === 'today' && <DailySummary data={data} today={today} hour={hour} />}
     </div>
   )
 }

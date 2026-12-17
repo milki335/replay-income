@@ -146,6 +146,9 @@ main {
   margin: 14px 0;
   gap: 10px;
 }
+.home .live + .actions:last-child {
+  margin-bottom: 0;
+}
 .home .actions button {
   height: 54px;
   border-radius: 17px;
@@ -170,33 +173,6 @@ main {
   font-size: 13px;
   color: #bbbabe;
 }
-.bonus .row {
-  flex-wrap: wrap;
-}
-.bonus b {
-  font-weight: 700;
-  font-size: 15px;
-}
-.bonus progress {
-  display: block;
-  width: 100%;
-  height: 6px;
-  margin-top: 14px;
-  border: none;
-  border-radius: 5px;
-  overflow: hidden;
-  background: #343437;
-}
-.bonus progress::-webkit-progress-bar {
-  background: #343437;
-}
-.bonus progress::-webkit-progress-value {
-  background: linear-gradient(90deg, #c50c19, #ff3443);
-  border-radius: 5px;
-}
-.bonus progress::-moz-progress-bar {
-  background: #ff3443;
-}
 .projection strong {
   display: block;
   margin: 10px 0;
@@ -220,21 +196,10 @@ main {
 .daily .row span {
   color: var(--sub);
 }
-.panel + .daily {
-  margin-top: 12px;
-}
 .averages {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  padding: 16px 0;
+  padding: 16px 15px;
   margin: 13px 0;
   overflow-wrap: anywhere;
-}
-.averages div {
-  padding: 0 15px;
-}
-.averages div + div {
-  border-left: 1px solid #343438;
 }
 .averages b {
   display: block;
@@ -269,6 +234,12 @@ main {
 .records div.row {
   min-height: 66px;
   border-top: 1px solid var(--edge);
+}
+.records div.row svg {
+  color: var(--sub);
+}
+.records div.row span {
+  flex: 1;
 }
 .records b {
   max-width: 48%;

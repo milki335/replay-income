@@ -1,11 +1,23 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { Award, ChevronLeft, ChevronRight, Trophy, X, Sparkles } from 'lucide-preact'
+import {
+  Award,
+  ChevronLeft,
+  ChevronRight,
+  Trophy,
+  X,
+  Sparkles,
+  ReceiptText,
+  ShoppingBag,
+  TrendingUp,
+  CalendarDays
+} from 'lucide-preact'
 import { dateName, monthName, monthOf, titleCase, moveMonth } from '../src/dates.ts'
 import { earnings, rub } from '../src/pay.ts'
 import type { Data } from '../src/model.ts'
 import { itemCount } from '../src/ui.tsx'
 import { records, recordNames, type Best, type Win } from './insights.ts'
 
+const recordIcons = { receipt: ReceiptText, basket: ShoppingBag, day: TrendingUp, month: CalendarDays }
 const value = (b: Best, number = b.value) => (b.category === 'basket' ? itemCount(number) : rub(number))
 const when = (b: Best) => (b.category === 'month' ? titleCase(monthName(b.date)) : dateName(b.date, true))
 
@@ -54,14 +66,8 @@ export function Highlights({ data, today, month }: Props) {
   return (
     <>
       <div class="averages card">
-        <div>
-          <small>За час на руки</small>
-          <b>{info.hours ? rub(Math.round(info.month.net / info.hours)) : '—'}</b>
-        </div>
-        <div>
-          <small>За смену на руки</small>
-          <b>{shifts ? rub(Math.round(info.month.net / shifts)) : '—'}</b>
-        </div>
+        <small>За смену на руки</small>
+        <b>{shifts ? rub(Math.round(info.month.net / shifts)) : '—'}</b>
       </div>
       {info.month.net > 0 && (
         <button class="recap" onClick={() => show(true)}>
@@ -77,15 +83,20 @@ export function Highlights({ data, today, month }: Props) {
           Личные рекорды<span>За всё время</span>
           <ChevronRight size={17} />
         </summary>
-        {best.map((b) => (
-          <div class="row" key={b.category}>
-            <span>
-              {recordNames[b.category]}
-              <small>{b.value ? when(b) : 'Пока нет записей'}</small>
-            </span>
-            <b>{b.value ? value(b) : '—'}</b>
-          </div>
-        ))}
+        {best.map((b) => {
+          const Icon = recordIcons[b.category]
+          const result = b.category === 'basket' ? b.value + ' в.' : rub(b.value)
+          return (
+            <div class="row" key={b.category}>
+              <Icon size={18} aria-hidden="true" />
+              <span>
+                {recordNames[b.category]}
+                <small>{b.value ? when(b) : 'Пока нет записей'}</small>
+              </span>
+              <b>{b.value ? result : '—'}</b>
+            </div>
+          )
+        })}
       </details>
     </>
   )

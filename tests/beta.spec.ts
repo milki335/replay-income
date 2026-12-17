@@ -28,6 +28,9 @@ test('BETA · Сегодня, прогноз, рекорды, отмена и и
   const photo = (name: string) =>
     page.screenshot({ path: '.tools/' + info.project.name + '-beta-' + name + '.png' })
   const total = page.locator('.figure')
+  await expect(page.locator('.timeline i')).toHaveCount(12)
+  await expect(page.locator('.timeline .done')).toHaveCount(0)
+  await expect(page.locator('.home')).not.toContainText('Премия продавца')
   await photo('start')
   await click(page, 'Записать смену')
   await click(page, 'Сохранить')
@@ -35,9 +38,11 @@ test('BETA · Сегодня, прогноз, рекорды, отмена и и
   await sell(page, '25000', '3')
   await expect(total).toHaveText('2 148,50 ₽')
   await expect(page.locator('.sales-now')).toContainText('25 000 ₽')
-  await expect(page.locator('.bonus')).toContainText('89 ч')
+  await expect(page.locator('.timeline .done')).toHaveCount(6)
+  await expect(page.locator('.actions + .daily')).toHaveCount(1)
   await click(page, 'Месяц')
   await expect(page.locator('.projection')).toContainText('7 смен')
+  await expect(page.locator('.projection small')).toContainText('Пока без будущих комиссий')
   await expect(page.locator('.breakdown dt').first()).toHaveText('Оплата за 11 ч')
   await click(page, 'Аванс')
   await expect(total).toHaveText('2 992 ₽')
@@ -46,6 +51,7 @@ test('BETA · Сегодня, прогноз, рекорды, отмена и и
   const prize = page.locator('dialog.prize')
   await expect(prize).toContainText('Рекордный чек')
   await expect(prize).toContainText('Больше всего вещей')
+  await expect(prize).toContainText('4 вещи')
   await photo('record')
   await click(page, 'Готово')
   await click(page, 'Отменить')
@@ -59,6 +65,7 @@ test('BETA · Сегодня, прогноз, рекорды, отмена и и
   await page.locator('.records summary').click()
   await expect(page.locator('.records')).toContainText('25 000 ₽')
   await expect(page.locator('.records')).toContainText('17 декабря 2026')
+  await expect(page.locator('.records div.row b').nth(1)).toHaveText('3 в.')
   await photo('stats')
   await click(page, 'Итоги месяца')
   await expect(prize).toContainText('Доход на руки')
@@ -72,8 +79,76 @@ test('BETA · Сегодня, прогноз, рекорды, отмена и и
   await page.clock.setFixedTime(new Date('2026-12-17T22:00:00+03:00'))
   await page.reload()
   await expect(total).toHaveText('4 636,30 ₽')
+  await expect(page.locator('.timeline .done')).toHaveCount(12)
   await expect(page.locator('.daily[open]')).toContainText('2 / 8')
 })
+for (const [width, height] of [
+  [390, 844],
+  [834, 1194]
+]) {
+  test('BETA · выплаты, статистика и настройки на ширине ' + width, async ({ page }, info) => {
+    await page.setViewportSize({ width, height })
+    const checkScreen = async (name: string) => {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      await page.screenshot({ path: `.tools/${info.project.name}-beta-${width}-${name}.png` })
+    }
+    const date = page.locator('dialog input[type=date]')
+    await click(page, 'Записать смену')
+    await click(page, 'Неполная')
+    await date.fill('2026-11-27')
+    await click(page, 'Сохранить')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await click(page, 'Записать продажу')
+    await date.fill('2026-11-27')
+    await page.getByPlaceholder('0,00').fill('10000')
+    await click(page, 'Сохранить')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await page.reload()
+    await expect(page.locator('.home .actions:last-child')).toBeVisible()
+    await checkScreen('today')
+    await click(page, 'Месяц')
+    await expect(page.locator('.projection strong')).toHaveText('≈ 27 547 ₽')
+    await expect(page.locator('.projection .row b')).toHaveText(['8 смен · 88 ч', '≈ 1 435,50 ₽'])
+    await expect(page.locator('.projection small')).toHaveCount(0)
+    await checkScreen('month')
+    await click(page, 'Зарплата')
+    await expect(page.locator('.hero small')).toHaveCount(0)
+    await expect(page.locator('.figure')).toHaveText('0 ₽')
+    await expect(page.locator('.hero')).toContainText('До НДФЛ 0 ₽')
+    await expect(page.locator('.payout')).toHaveText([/Аванс.*28 декабря/, /Зарплата.*13 января/])
+    await checkScreen('salary')
+    await click(page, 'Статистика')
+    await expect(page.locator('.averages small')).toHaveText(['За смену на руки'])
+    await expect(page.locator('.averages b')).toHaveText('—')
+    await page.locator('.records summary').click()
+    await expect(page.locator('.records div.row > svg')).toHaveCount(4)
+    await expect(page.locator('.records div.row b')).toHaveText([
+      '10 000 ₽',
+      '1 в.',
+      '10 000 ₽',
+      '1 588,24 ₽'
+    ])
+    await checkScreen('empty')
+    await click(page, 'Предыдущий месяц')
+    await expect(page.locator('.switch')).toContainText('Ноябрь 2026')
+    await expect(page.locator('.averages small')).toHaveText(['За смену на руки'])
+    await expect(page.locator('.averages b')).toHaveText('1 588,24 ₽')
+    await expect(button(page, 'Итоги месяца')).toBeVisible()
+    await expect(page.locator('.stats .card').nth(2)).toContainText('Вещи')
+    await page.locator('.records summary').click()
+    await expect(page.locator('.records div.row').nth(1)).toContainText('Больше всего вещей')
+    await expect(page.locator('.records div.row small').nth(1)).toHaveText('27 ноября 2026')
+    await checkScreen('populated')
+    await click(page, 'Следующий месяц')
+    await expect(page.locator('.averages b')).toHaveText('—')
+    await click(page, 'Настройки')
+    await expect(page.locator('.profile + h3')).toHaveText('Данные')
+    await expect(page.locator('main')).not.toContainText('Старт графика')
+    await expect(page.getByText('Экспорт данных')).toBeVisible()
+    await expect(page.getByText('Импорт данных')).toBeVisible()
+    await checkScreen('settings')
+  })
+}
 test('BETA · установка, отдельное хранилище и работа без сети', async ({ page, context }) => {
   await ready(page)
   const manifest = await page.evaluate(async () => {
@@ -116,17 +191,19 @@ test('BETA · импорт копии и узкий экран', async ({ page }
     paidHours: 11
   }))
   await click(page, 'Настройки')
-  await page
-    .locator('input[type=file]')
-    .setInputFiles({
-      name: 'replay.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(backup))
-    })
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'replay.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(backup))
+  })
   await click(page, 'Заменить данные')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await click(page, 'Главная')
-  await expect(page.locator('.bonus')).toContainText('110 ч')
+  await expect(page.locator('.home')).not.toContainText('Премия продавца')
+  await click(page, 'Месяц')
+  await expect(page.locator('.breakdown dt').first()).toHaveText('Оплата за 110 ч')
+  await expect(page.locator('.breakdown dt').last()).toHaveText('Премия продавца')
+  await click(page, 'Сегодня')
   await page.setViewportSize({ width: 320, height: 667 })
   await sell(page, '1234567,89', '2')
   await page.reload()
@@ -155,22 +232,27 @@ test('BETA · 99 → 100 ч, фокус на сумме и анимация на
     paidHours: 11
   }))
   await click(page, 'Настройки')
-  await page
-    .locator('input[type=file]')
-    .setInputFiles({
-      name: 'replay.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(backup))
-    })
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'replay.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(backup))
+  })
   await click(page, 'Заменить данные')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await click(page, 'Главная')
-  await expect(page.locator('.bonus')).toContainText('До премии ещё 1 ч')
+  await click(page, 'Месяц')
+  await expect(page.locator('.breakdown dt')).toHaveText(['Оплата за 99 ч', 'Проезд'])
+  await click(page, 'Сегодня')
   await click(page, 'Записать смену')
   await click(page, 'Неполная')
   for (let n = 0; n < 4; n++) await click(page, 'Уменьшить')
   await click(page, 'Сохранить')
-  await expect(page.locator('.bonus')).toContainText('2 323,29 ₽')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.timeline .done')).toHaveCount(0)
+  await click(page, 'Зарплата')
+  await expect(page.locator('.breakdown dt')).toHaveText(['Проезд', 'Премия продавца'])
+  await expect(page.locator('.breakdown dd')).toHaveText(['2 471,59 ₽', '2 323,29 ₽'])
+  await click(page, 'Сегодня')
   await click(page, 'Записать продажу')
   await expect(page.getByPlaceholder('0,00')).toBeFocused()
   await page.getByPlaceholder('0,00').fill('25000')

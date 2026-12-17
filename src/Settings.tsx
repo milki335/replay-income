@@ -35,17 +35,21 @@ export function Settings({ data, today, open }: View) {
         <strong>{data.settings.name}</strong>
         <ChevronRight />
       </button>
-      <h3>График</h3>
-      <button class="card setting" onClick={() => open({ type: 'start' })}>
-        <CalendarDays />
-        <span>
-          Старт графика<small>{data.settings.cycleStartDate.split('-').reverse().join('.')}</small>
-        </span>
-        <ChevronRight />
-      </button>
-      <p class="hint">
-        Фактические смены и прошлые расчёты сохранятся. Перестроятся только будущие плановые смены.
-      </p>
+      {!beta && (
+        <>
+          <h3>График</h3>
+          <button class="card setting" onClick={() => open({ type: 'start' })}>
+            <CalendarDays />
+            <span>
+              Старт графика<small>{data.settings.cycleStartDate.split('-').reverse().join('.')}</small>
+            </span>
+            <ChevronRight />
+          </button>
+          <p class="hint">
+            Фактические смены и прошлые расчёты сохранятся. Перестроятся только будущие плановые смены.
+          </p>
+        </>
+      )}
       <h3>Данные</h3>
       {beta && (
         <p class="hint">

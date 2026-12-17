@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef } from 'preact/hooks'
-import { BadgePercent, Clock3, Award, TrendingUp, ChevronDown } from 'lucide-preact'
+import { BadgePercent, Clock3, TrendingUp, ChevronDown } from 'lucide-preact'
 import { dateName, plural } from '../src/dates.ts'
 import type { Data, Sale } from '../src/model.ts'
-import { commission, earnings, rub } from '../src/pay.ts'
+import { commission, rub } from '../src/pay.ts'
 import { daily, forecast } from './insights.ts'
 
 type DayProps = { data: Data; today: string; hour: number }
@@ -91,29 +91,6 @@ export function Today({ data, today, hour, recent }: DayProps & { recent?: Sale 
   )
 }
 
-export function Bonus({ info }: { info: ReturnType<typeof earnings> }) {
-  const unlocked = info.hours >= 100
-  return (
-    <section class="card panel bonus">
-      <div class="row">
-        <h2>
-          <Award size={19} />
-          Премия продавца
-        </h2>
-        <b>{unlocked ? rub(info.bonus.net) : info.hours + ' / 100 ч'}</b>
-      </div>
-      <progress max={unlocked ? info.plan : 100} value={info.hours} aria-label="Часы для премии" />
-      <small>
-        {unlocked
-          ? `На руки · ${info.hours} ч из ${info.plan} ч по плану`
-          : info.hours
-            ? `До премии ещё ${100 - info.hours} ч · с учётом всей смены`
-            : 'Начисляется со 100-го часа за весь месяц'}
-      </small>
-    </section>
-  )
-}
-
 export function Projection({ data, today, hour }: DayProps) {
   const f = forecast(data, today, hour)
   return (
@@ -133,11 +110,11 @@ export function Projection({ data, today, hour }: DayProps) {
         <span>Ещё с продаж</span>
         <b>{f.historyHours ? '≈ ' + rub(f.fees) : '—'}</b>
       </div>
-      <small>
-        {f.historyHours
-          ? 'На руки с учётом графика 2/2 и доплат. Темп продаж рассчитан по завершённым сменам за последние 8 недель.'
-          : 'Пока без будущих комиссий. Для оценки нужна хотя бы одна завершённая смена за последние 8 недель.'}
-      </small>
+      {!f.historyHours && (
+        <small>
+          Пока без будущих комиссий. Для оценки нужна хотя бы одна завершённая смена за последние 8 недель.
+        </small>
+      )}
     </section>
   )
 }
